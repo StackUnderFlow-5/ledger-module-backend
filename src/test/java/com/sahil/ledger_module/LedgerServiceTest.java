@@ -124,7 +124,7 @@ public class LedgerServiceTest {
         BigDecimal startingBalance = new BigDecimal("1000.00"); // Feel free to change this anytime
 
         int threadCount = 30000;// max - 30k : reason : 30k threads pe 29.21 s me build success, but 35k me beyond 30s, so hikariCP connection timeout ke wajah se fails (Connection pool bottleneck)
-        BigDecimal amountToWithdraw = new BigDecimal("10.00");   // Feel free to change this anytime
+        BigDecimal amountToWithdraw = new BigDecimal("10.00");  // Feel free to change this anytime
 
         // 1. Initialize the account with your starting balance
         transactionTemplate.execute(status -> {
