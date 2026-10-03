@@ -11,7 +11,7 @@ import com.sahil.ledger_module.model.TransactionHistory;
 import com.sahil.ledger_module.model.TransactionType;
 
 @Repository
-public interface TransactionHistoryRepository extends JpaRepository<TransactionHistory, Long> {
+public interface TransactionHistoryRepository extends JpaRepository<TransactionHistory, Long> { // TransactionHistory(in <TransactionHistory, Long>) is the entity class (check TransactionHistory.java file, the 4 fields), Long is the type of the primary key (id) of the entity. 
     List<TransactionHistory> findByAccountId(Long accountId);
     List<TransactionHistory> findByAccountIdAndType(Long accountId, TransactionType type);
 
