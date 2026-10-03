@@ -22,3 +22,9 @@ public class Account {
     private String accountName;
     private BigDecimal balance;
 }
+
+// .getBalance() and .setBalance() A standard Lombok-generated or manually written mutator (setter) method coming from your Account entity model class (Account.java).
+
+// Example: When you define private BigDecimal balance; inside your Account model, Lombok's @Data or @Getter/@Setter annotations automatically generate getBalance() and setBalance(BigDecimal balance) methods for every account object instance.
+
+// used in LedgerService.java
