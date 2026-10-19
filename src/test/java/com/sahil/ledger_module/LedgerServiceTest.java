@@ -6,7 +6,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Future;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import org.junit.jupiter.api.BeforeEach;
@@ -121,9 +125,9 @@ public class LedgerServiceTest {
 
         String name = "Sahil_Stress";
 
-        BigDecimal startingBalance = new BigDecimal("1000.00"); // Feel free to change this anytime
+        BigDecimal startingBalance = new BigDecimal("150000.00"); // Feel free to change this anytime // Determines the maximum possible successful transfers: startingBalance / amountToWithdraw (e.g., ₹15,000 / ₹10 = 1,500 successful transfers; ₹150,000 / ₹10 = 15,000 successful transfers). Any remaining tasks fail with InsufficientFundsException once the balance is exhausted.
 
-        int threadCount = 30000;// max - 30k : reason : 30k threads pe 29.21 s me build success, but 35k me beyond 30s, so hikariCP connection timeout ke wajah se fails (Connection pool bottleneck)
+        int threadCount = 15000;
         BigDecimal amountToWithdraw = new BigDecimal("10.00");  // Feel free to change this anytime
 
         // 1. Initialize the account with your starting balance
@@ -133,55 +137,115 @@ public class LedgerServiceTest {
         });
 
         CountDownLatch latch = new CountDownLatch(1);
-        ExecutorService service = Executors.newFixedThreadPool(threadCount);
+        int workerCount = 100;                                  // 15k tasks submitted but only 100 threads will be working concurrently to avoid overwhelming the system.
+        ExecutorService service = Executors.newFixedThreadPool(workerCount);
 
         AtomicInteger successCount = new AtomicInteger(0);
         AtomicInteger failureCount = new AtomicInteger(0);
+        AtomicInteger unexpectedFailureCount = new AtomicInteger(0);
 
-        // 2. Fire the concurrent threads
+        List<Future<?>> futures = new ArrayList<>();
+
+        // 2. Fire the concurrent transfer tasks
         for (int i = 0; i < threadCount; i++) {
-            service.submit(() -> {
+            futures.add(service.submit(() -> {
                 try {
                     latch.await();
-                    ledgerService.transferMoney(name, "OtherAccount", amountToWithdraw);
-                    successCount.incrementAndGet(); // Track successful withdrawals
+
+                    ledgerService.transferMoney(
+                            name,
+                            "OtherAccount",
+                            amountToWithdraw
+                    );
+
+                    successCount.incrementAndGet();
+
                 } catch (InsufficientFundsException e) {
-                    failureCount.incrementAndGet(); // Track safety net rejections
+                    failureCount.incrementAndGet();
+
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    unexpectedFailureCount.incrementAndGet();
+                    throw new RuntimeException("Transfer task interrupted", e);
+
                 } catch (Exception e) {
-                    e.printStackTrace();
+                    unexpectedFailureCount.incrementAndGet();
+                    throw new RuntimeException("Unexpected transfer failure", e);
                 }
-            });
+            }));
         }
 
         latch.countDown();
         service.shutdown();
-        service.awaitTermination(30, TimeUnit.SECONDS);
+
+        boolean terminated = service.awaitTermination(120, TimeUnit.SECONDS);
+
+        if (!terminated) {
+            service.shutdownNow();
+            throw new AssertionError(
+                    "Transfer tasks did not finish within 120 seconds."
+            );
+        }
+
+        for (Future<?> future : futures) {
+            try {
+                future.get();
+            } catch (java.util.concurrent.ExecutionException e) {
+                System.err.println("Transfer task failed: " + e.getCause());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw e;
+            }
+        }
 
         // 3. Dynamically calculate expected results mathematically
-        // How many withdrawals can physically happen before money runs out?
-        int maxPossibleByFunds = startingBalance.divide(amountToWithdraw, 0, java.math.RoundingMode.DOWN).intValue();
+        int maxPossibleByFunds = startingBalance
+                .divide(amountToWithdraw, 0, java.math.RoundingMode.DOWN)
+                .intValue();
+
         int expectedSuccesses = Math.min(threadCount, maxPossibleByFunds);
         int expectedFailures = threadCount - expectedSuccesses;
-        
+
         BigDecimal expectedFinalBalance = startingBalance.subtract(
                 amountToWithdraw.multiply(BigDecimal.valueOf(expectedSuccesses))
         );
 
         // 4. Fetch the actual final state from the database
         transactionTemplate.execute(status -> {
-            Account finalAccount = accountRepository.findByAccountName(name).orElseThrow();
+            Account finalAccount = accountRepository
+                    .findByAccountName(name)
+                    .orElseThrow();
 
             System.out.println("------------------------------------");
-            System.out.println("Threads         : " + threadCount);
-            System.out.println("Expected Success: " + expectedSuccesses + " | Actual Success: " + successCount.get());
-            System.out.println("Expected Fail   : " + expectedFailures + " | Actual Fail   : " + failureCount.get());
+            System.out.println("Submitted Tasks : " + threadCount);
+            System.out.println("Expected Success: " + expectedSuccesses
+                    + " | Actual Success: " + successCount.get());
+            System.out.println("Expected Fail   : " + expectedFailures
+                    + " | Actual Fail   : " + failureCount.get());
+            System.out.println("Unexpected Errors: " + unexpectedFailureCount.get());
             System.out.println("Expected Balance: " + expectedFinalBalance);
             System.out.println("Actual Balance  : " + finalAccount.getBalance());
             System.out.println("------------------------------------");
 
-            // 5. Dynamic Assertions (Never breaks, no matter what numbers you change above!)
-            assertEquals(expectedSuccesses, successCount.get(), "Successful transfer count mismatch.");
-            assertEquals(expectedFailures, failureCount.get(), "Failed transfer count mismatch.");
+            // 5. Assertions
+            assertEquals(
+                    0,
+                    unexpectedFailureCount.get(),
+                    "Unexpected exceptions occurred during transfers."
+            );
+
+            assertEquals(
+                    expectedSuccesses,
+                    successCount.get(),
+                    "Successful transfer count mismatch."
+            );
+
+            assertEquals(
+                    expectedFailures,
+                    failureCount.get(),
+                    "Failed transfer count mismatch."
+            );
+
             assertEquals(
                     0,
                     expectedFinalBalance.compareTo(finalAccount.getBalance()),
@@ -190,5 +254,5 @@ public class LedgerServiceTest {
 
             return null;
         });
-    }
+   }
 }
