@@ -1,29 +1,89 @@
-# Atomix — Transaction Ledger System
+# Atomix — High-Concurrency Transaction Ledger System
 
 ---
 
-## 📌 Overview
+## Problem
 
-Atomix is a production-inspired backend ledger engine built using **Java 21**, **Spring Boot**, and **PostgreSQL** to simulate secure financial transaction processing.
+Consider a financial transaction system where multiple users perform money transfers simultaneously.
 
-The project implements **double-entry accounting**, **ACID-compliant fund transfers**, **pessimistic database locking**, and **RESTful APIs** while maintaining an immutable audit trail for every transaction.
+Platforms such as Amazon, Flipkart, Paytm, PhonePe and Razorpay handle large volumes of financial operations, particularly during peak traffic periods such as major sales and payment rushes.
 
-Unlike a traditional CRUD application, Atomix focuses on backend engineering concepts such as transactional consistency, concurrency control, layered architecture, and clean API design.
+Now consider a situation where multiple transactions attempt to modify the same account balance at the same time.
+
+For example:
+
+- Account A has a balance of ₹1,000.
+- Transaction 1 attempts to transfer ₹700.
+- Transaction 2 simultaneously attempts to transfer ₹500.
+
+If both transactions independently read the original balance before either update is committed, the system could process conflicting operations and produce an incorrect balance.
+
+This introduces several critical backend engineering challenges:
+
+- Race conditions during concurrent account updates.
+- Lost updates caused by conflicting database operations.
+- Inconsistent account balances.
+- Partial transactions where a debit succeeds but the corresponding credit fails.
+- Maintaining accurate transaction records across multiple operations.
+
+The core problem is therefore:
+
+> **How can a transaction processing system reliably handle multiple simultaneous money transfers while maintaining account consistency, preventing race conditions and ensuring that every successful transaction is recorded correctly?**
+
+## Scope
+
+The project focuses specifically on:
+
+> **Reliable financial transaction processing under concurrent workloads.**
+
+It is not intended to be a complete commercial banking system or payment gateway.
+
+Features such as payment-provider integrations, payment settlement, fraud detection, authentication infrastructure, distributed transaction processing and production-scale deployment are outside the current scope.
+
+The objective is to build and test the **transaction processing and concurrency-control engine underneath such a system**.
 
 ---
 
-## ✨ Features
+## Solution
 
-* **Double-Entry Ledger** – Automatically creates corresponding debit and credit records for every successful transfer.
-* **Thread-Safe Money Transfers** – Uses PostgreSQL Pessimistic Write Locking to prevent race conditions during concurrent updates.
-* **ACID Transactions** – Guarantees atomic fund transfers using Spring's `@Transactional`.
-* **Immutable Audit Trail** – Every transfer is permanently recorded in the transaction history.
-* **DTO-based REST APIs** – Prevents exposing internal JPA entities directly to API consumers.
-* **Centralized Exception Handling** – Provides consistent API responses using custom exceptions and global exception mapping.
-* **Request Validation** – Validates incoming requests before business logic execution.
-* **Pagination & Filtering** – Supports paginated and filtered transaction history retrieval.
-* **Structured Logging** – Logs important business events using SLF4J.
-* **Interactive Swagger Documentation** – Test every endpoint directly from the browser.
+Atomix implements a double-entry transactional ledger using Java 21, Spring Boot, Spring Data JPA and PostgreSQL.
+
+Every successful money transfer updates both participating accounts and creates corresponding debit and credit records.
+
+The transfer workflow is designed around database-level concurrency control and ACID transactions.
+
+When a transfer request arrives, the system:
+
+1. Retrieves the sender's account using pessimistic write locking.
+2. Retrieves the receiver's account using pessimistic write locking.
+3. Validates whether the sender has sufficient funds.
+4. Debits the sender's account.
+5. Credits the receiver's account.
+6. Creates corresponding debit and credit transaction-history records.
+7. Commits all changes within a single transaction.
+
+If an operation fails, the transaction is rolled back, preventing partial updates.
+
+To evaluate concurrent transaction processing, I also implemented a multithreaded stress test using an ExecutorService.
+
+The test submits **15,000 transfer tasks through a 100-thread worker pool** and verifies the successful transfers, insufficient-funds failures, unexpected errors and final database balance.
+
+---
+
+## Implementation Highlights
+
+- **Double-Entry Accounting:** Creates corresponding debit and credit records for every successful transfer.
+- **Pessimistic Write Locking:** Uses PostgreSQL row-level locking to prevent conflicting concurrent account updates.
+- **ACID Transactions:** Uses Spring's `@Transactional` to ensure atomic balance updates and transaction-history creation.
+- **Concurrency Testing:** Tests 15,000 submitted transfer tasks using a 100-thread worker pool.
+- **Transaction Audit History:** Maintains persistent debit and credit records for tracking account activity.
+- **DTO-Based REST APIs:** Separates API request/response objects from internal JPA entities.
+- **Centralized Exception Handling:** Maps business exceptions to structured HTTP error responses.
+- **Request Validation:** Uses Bean Validation for incoming account creation requests.
+- **Pagination and Filtering:** Supports filtered and paginated transaction-history retrieval.
+- **Structured Logging:** Uses SLF4J to record important transaction events.
+- **Interactive API Documentation:** Uses Swagger/OpenAPI to explore and test REST endpoints.
+
 
 ---
 
