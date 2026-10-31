@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 
-import com.sahil.ledger_module.exception.AccountNotFoundException;
+
 import com.sahil.ledger_module.dto.ErrorResponse;
 
 @RestControllerAdvice

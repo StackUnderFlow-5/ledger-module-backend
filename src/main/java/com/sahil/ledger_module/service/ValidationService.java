@@ -22,8 +22,20 @@ public class ValidationService {
     public void validateTransaction(Map<String, BigDecimal> entries) { // Changed Double to BigDecimal
      
         // Summing BigDecimals using Stream
-        BigDecimal totalSum = entries.values().stream()
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // Summing BigDecimals safely
+        if (entries == null) {
+            throw new InconsistentDataException("Transaction entries cannot be null.");
+        }
+
+        BigDecimal totalSum = BigDecimal.ZERO;
+
+        for (BigDecimal amount : entries.values()) {
+            if (amount == null) {
+                throw new InconsistentDataException("Transaction amount cannot be null.");
+            }
+
+            totalSum = totalSum.add(amount);
+        }
 
         if (totalSum.compareTo(BigDecimal.ZERO) != 0) {
             throw new InconsistentDataException("Imbalance: Sum is " + totalSum);

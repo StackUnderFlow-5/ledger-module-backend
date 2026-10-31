@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.beans.factory.annotation.Autowired;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -18,8 +18,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.sahil.ledger_module.dto.AccountRequest;
-import com.sahil.ledger_module.model.Account;
-import com.sahil.ledger_module.model.TransactionHistory;
+
+
 import com.sahil.ledger_module.model.TransactionType;
 import com.sahil.ledger_module.service.LedgerService;
 import com.sahil.ledger_module.service.ValidationService;
