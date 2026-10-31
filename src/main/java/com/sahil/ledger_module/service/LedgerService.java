@@ -24,6 +24,7 @@ import com.sahil.ledger_module.dto.TransactionHistoryResponse;
 
 import com.sahil.ledger_module.exception.AccountNotFoundException;
 import com.sahil.ledger_module.exception.DuplicateAccountException;
+import com.sahil.ledger_module.exception.InconsistentDataException;
 
 @Service
 public class LedgerService {
@@ -44,6 +45,13 @@ public class LedgerService {
 
     @Transactional
     public void transferMoney(String fromAccountName, String toAccountName, BigDecimal amount) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new InconsistentDataException("Transfer amount must be greater than zero.");
+        }
+
+        if (fromAccountName.equals(toAccountName)) {
+            throw new InconsistentDataException("Cannot transfer money to the same account.");
+        }
 
         logger.info(
             "Transfer request received | from={} | to={} | amount={}",
