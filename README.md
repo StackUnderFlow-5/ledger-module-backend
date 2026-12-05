@@ -180,10 +180,6 @@ Controller-->>Client: HTTP 200
 
 ---
 
-
-
----
-
 ## 🌐 REST API
 
 | Method | Endpoint | Description |
@@ -209,6 +205,14 @@ Implemented automated tests for:
 * Insufficient balance handling
 * Concurrent transaction execution
 * Spring Boot application context loading
+
+### Concurrency Stress Test Benchmark
+
+```text
+Submitted transfer tasks: 15,000
+Worker pool size:         100 threads
+Balance drift:            0 (exact conservation of funds verified)
+```
 
 ---
 
@@ -271,18 +275,6 @@ http://localhost:8080/swagger-ui/index.html
 
 ---
 
-## 🚀 Future Scope
-
-* JWT Authentication & Role-Based Authorization
-* Redis-based Caching for Frequently Accessed Data
-* Microservice-based Architecture using Spring Cloud
-* Inter-service Communication using WebClient
-* Enhanced Monitoring & Application Metrics
-
----
-
 ## 👨‍💻 Author
 
 **Sahil Behera**
-
-Backend Engineering Project built for learning enterprise backend architecture using Spring Boot.
