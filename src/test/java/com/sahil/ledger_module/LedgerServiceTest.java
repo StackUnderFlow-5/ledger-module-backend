@@ -252,6 +252,16 @@ public class LedgerServiceTest {
                     "Final balance mismatch after concurrent transfers."
             );
 
+            // NEW: check that no money was created or lost
+            Account otherAccount = accountRepository.findByAccountName("OtherAccount").orElseThrow();
+            BigDecimal totalAfter = finalAccount.getBalance().add(otherAccount.getBalance());
+
+            assertEquals(
+                    0,
+                    startingBalance.compareTo(totalAfter),
+                    "Money was created or lost during transfers."
+            );
+
             return null;
         });
    }

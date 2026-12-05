@@ -2,6 +2,7 @@ package com.sahil.ledger_module.model;
 
 import java.math.BigDecimal;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -19,7 +20,9 @@ public class Account {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     
+    @Column(nullable = false, unique = true)    // Ensure account names are unique. if 2 people create same account name at same time, this will avoid them to do and prevent race condition. "No. Banks use generated account numbers as the identifier. Names are just labels. I used names as the key to keep the project simple, and I know that's a limitation.
     private String accountName;
+    
     private BigDecimal balance;
 }
 
